@@ -352,6 +352,11 @@ describe("Specs 02, 03, 04 Integration Tests", { timeout: 30000 }, () => {
       // Check isPlanSelectable today: within window and active -> true
       expect(planService.isPlanSelectable(plan, now)).toBe(true);
 
+      // Availability is evaluated in the app timezone even when a date's UTC day differs.
+      const startOfAvailability = new Date(plan.availableFrom);
+      const sameAppDateBeforeUtcMidnight = new Date(startOfAvailability.getTime() - 4 * 60 * 60 * 1000);
+      expect(planService.isPlanSelectable(plan, sameAppDateBeforeUtcMidnight)).toBe(true);
+
       // Check isPlanSelectable in the past before availableFrom -> false
       const wayPast = new Date(now.getTime() - 100 * 24 * 60 * 60 * 1000);
       expect(planService.isPlanSelectable(plan, wayPast)).toBe(false);

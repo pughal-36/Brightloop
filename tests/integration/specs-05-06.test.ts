@@ -332,7 +332,7 @@ describe("Specs 05 & 06 Integration Tests", { timeout: 30000 }, () => {
       const sub = await subService.createSubscriptionFromTemplate(staffSession, {
         customerId: testCustomer.id,
         templateId: seededTemplate!.id,
-        startDate: baseStartDate,
+        startDate: seededTemplate!.plan.availableFrom,
       });
 
       expect(sub.templateId).toBe(seededTemplate!.id);

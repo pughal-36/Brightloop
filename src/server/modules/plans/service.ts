@@ -1,6 +1,7 @@
 import "server-only";
 import { AppError } from "@/server/errors";
 import { requireRole, type Session } from "@/server/lib/session";
+import { getTodayDateString } from "@/lib/dates";
 import { Role } from "@/generated/prisma/enums";
 import { findTaxById } from "@/server/modules/catalog/repo";
 import {
@@ -27,21 +28,16 @@ export function isPlanSelectable(
     return false;
   }
 
-  const asOf = new Date(asOfDate);
-  const from = new Date(plan.availableFrom);
+  const asOf = getTodayDateString(asOfDate);
+  const from = getTodayDateString(new Date(plan.availableFrom));
 
-  // Compare dates (from start of day in UTC/local)
-  const asOfTime = new Date(asOf.getFullYear(), asOf.getMonth(), asOf.getDate()).getTime();
-  const fromTime = new Date(from.getFullYear(), from.getMonth(), from.getDate()).getTime();
-
-  if (asOfTime < fromTime) {
+  if (asOf < from) {
     return false;
   }
 
   if (plan.availableTo) {
-    const to = new Date(plan.availableTo);
-    const toTime = new Date(to.getFullYear(), to.getMonth(), to.getDate()).getTime();
-    if (asOfTime > toTime) {
+    const to = getTodayDateString(new Date(plan.availableTo));
+    if (asOf > to) {
       return false;
     }
   }
