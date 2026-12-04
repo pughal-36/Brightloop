@@ -18,9 +18,6 @@ describe("Database schema, constraints and sequences integration tests", () => {
     // Clean up any stale test rows before starting
     await cleanup();
 
-    // Reset sequence so numbers start at 1 for test (b)
-    await db.$executeRawUnsafe("SELECT setval('invoice_number_seq', 1, false);");
-
     // Setup base fixtures
     await db.customer.create({
       data: {
@@ -84,7 +81,7 @@ describe("Database schema, constraints and sequences integration tests", () => {
     }
   }
 
-  it("(b) generates sequential invoice numbers INV-000001, INV-000002", async () => {
+  it("(b) generates sequential invoice numbers", async () => {
     const inv1 = await db.invoice.create({
       data: {
         id: invoiceId1,
@@ -117,8 +114,12 @@ describe("Database schema, constraints and sequences integration tests", () => {
       },
     });
 
-    expect(inv1.number).toBe("INV-000001");
-    expect(inv2.number).toBe("INV-000002");
+    expect(inv1.number).toMatch(/^INV-\d{6}$/);
+    expect(inv2.number).toMatch(/^INV-\d{6}$/);
+
+    const firstNumber = Number(inv1.number.slice(4));
+    const secondNumber = Number(inv2.number.slice(4));
+    expect(secondNumber).toBe(firstNumber + 1);
   });
 
   it("(a) two invoices with the same subscriptionId and periodStart fail on unique constraint", async () => {
