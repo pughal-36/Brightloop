@@ -75,7 +75,7 @@ export function SubscriptionActionsClient({
       setLoading(false);
       router.refresh();
     } catch (err) {
-      const msg = (err as Error).message;
+      const msg = err instanceof Error ? err.message : "Action failed";
       setError(msg);
       toast.error(msg);
       setLoading(false);
@@ -97,7 +97,7 @@ export function SubscriptionActionsClient({
       toast.success("Draft subscription deleted");
       router.push("/admin/subscriptions");
     } catch (err) {
-      const msg = (err as Error).message;
+      const msg = err instanceof Error ? err.message : "Failed to delete draft";
       setError(msg);
       toast.error(msg);
       setLoading(false);
@@ -204,44 +204,30 @@ export function SubscriptionActionsClient({
                     Renew (+1 Period)
                   </Button>
                 )}
-
-                {(plan.closable || isExpired) && (
-                  <Button
-                    variant="outline"
-                    className="text-destructive hover:bg-destructive/10"
-                    onClick={() => setCloseDialogOpen(true)}
-                    disabled={loading}
-                  >
-                    <XCircle className="mr-2 h-4 w-4" />
-                    Close Subscription
-                  </Button>
-                )}
               </>
             ) : (
-              <>
-                {plan.pausable && (
-                  <Button
-                    onClick={() => handleAction("RESUME")}
-                    disabled={loading}
-                    className="bg-emerald-600 hover:bg-emerald-700"
-                  >
-                    <Play className="mr-2 h-4 w-4" />
-                    Resume Subscription
-                  </Button>
-                )}
+              plan.pausable && (
+                <Button
+                  onClick={() => handleAction("RESUME")}
+                  disabled={loading}
+                  className="bg-emerald-600 hover:bg-emerald-700"
+                >
+                  <Play className="mr-2 h-4 w-4" />
+                  Resume Subscription
+                </Button>
+              )
+            )}
 
-                {(plan.closable || isExpired) && (
-                  <Button
-                    variant="outline"
-                    className="text-destructive hover:bg-destructive/10"
-                    onClick={() => setCloseDialogOpen(true)}
-                    disabled={loading}
-                  >
-                    <XCircle className="mr-2 h-4 w-4" />
-                    Close Subscription
-                  </Button>
-                )}
-              </>
+            {(plan.closable || isExpired) && (
+              <Button
+                variant="outline"
+                className="text-destructive hover:bg-destructive/10"
+                onClick={() => setCloseDialogOpen(true)}
+                disabled={loading}
+              >
+                <XCircle className="mr-2 h-4 w-4" />
+                Close Subscription
+              </Button>
             )}
           </>
         )}

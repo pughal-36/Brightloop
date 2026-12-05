@@ -59,12 +59,30 @@ interface TemplateOption {
   }>;
 }
 
-
-
 interface EditorLine {
   productId: string;
   variantId: string;
   qty: number;
+}
+
+function computePreviewLine(
+  prod: ProductOption | undefined,
+  variantId: string | null | undefined,
+  qty: number
+) {
+  const variant = prod?.variants.find((v) => v.id === variantId);
+  const unitPrice = (prod?.salesPrice || 0) + (variant?.extraPrice || 0);
+  const taxRateBps = prod?.tax?.rateBps || 0;
+  const amount = qty * unitPrice;
+  const taxAmount = Math.round((amount * taxRateBps) / 10000);
+  return {
+    description: prod ? `${prod.name}${variant ? ` - ${variant.attribute}: ${variant.value}` : ""}` : "",
+    qty,
+    unitPrice,
+    taxRateBps,
+    amount,
+    taxAmount,
+  };
 }
 
 function getDefaultStartDate(): string {
@@ -122,35 +140,11 @@ export function CreateSubscriptionDialog({
     mode === "template"
       ? (selectedTemplate?.lines || []).map((tl) => {
           const prod = products.find((p) => p.id === tl.productId) || tl.product;
-          const variant = prod?.variants.find((v) => v.id === tl.variantId);
-          const unitPrice = (prod?.salesPrice || 0) + (variant?.extraPrice || 0);
-          const taxRateBps = prod?.tax?.rateBps || 0;
-          const amount = tl.qty * unitPrice;
-          const taxAmount = Math.round((amount * taxRateBps) / 10000);
-          return {
-            description: prod ? `${prod.name}${variant ? ` - ${variant.attribute}: ${variant.value}` : ""}` : "",
-            qty: tl.qty,
-            unitPrice,
-            taxRateBps,
-            amount,
-            taxAmount,
-          };
+          return computePreviewLine(prod, tl.variantId, tl.qty);
         })
       : lines.map((line) => {
           const prod = products.find((p) => p.id === line.productId);
-          const variant = prod?.variants.find((v) => v.id === line.variantId);
-          const unitPrice = (prod?.salesPrice || 0) + (variant?.extraPrice || 0);
-          const taxRateBps = prod?.tax?.rateBps || 0;
-          const amount = line.qty * unitPrice;
-          const taxAmount = Math.round((amount * taxRateBps) / 10000);
-          return {
-            description: prod ? `${prod.name}${variant ? ` - ${variant.attribute}: ${variant.value}` : ""}` : "",
-            qty: line.qty,
-            unitPrice,
-            taxRateBps,
-            amount,
-            taxAmount,
-          };
+          return computePreviewLine(prod, line.variantId, line.qty);
         });
 
   const linesSubtotal = activeLines.reduce((sum, l) => sum + l.amount, 0);
@@ -228,7 +222,7 @@ export function CreateSubscriptionDialog({
         router.refresh();
       }
     } catch (err) {
-      setError((err as Error).message);
+      setError(err instanceof Error ? err.message : "Failed to create subscription");
     } finally {
       setIsSubmitting(false);
     }

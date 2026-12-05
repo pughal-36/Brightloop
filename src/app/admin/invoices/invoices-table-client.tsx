@@ -102,12 +102,13 @@ export function InvoicesTableClient({
     );
   };
 
-  const handleSelectAllDrafts = () => {
-    const draftIds = invoices
-      .filter((inv) => inv.status === InvoiceStatus.DRAFT)
-      .map((inv) => inv.id);
+  const draftIds = invoices
+    .filter((inv) => inv.status === InvoiceStatus.DRAFT)
+    .map((inv) => inv.id);
+  const allDraftsSelected = draftIds.length > 0 && draftIds.every((id) => selectedIds.includes(id));
 
-    if (draftIds.every((id) => selectedIds.includes(id))) {
+  const handleSelectAllDrafts = () => {
+    if (allDraftsSelected) {
       setSelectedIds((prev) => prev.filter((id) => !draftIds.includes(id)));
     } else {
       setSelectedIds((prev) => Array.from(new Set([...prev, ...draftIds])));
@@ -143,8 +144,6 @@ export function InvoicesTableClient({
       setIsBulkConfirming(false);
     }
   };
-
-  const draftCount = invoices.filter((inv) => inv.status === InvoiceStatus.DRAFT).length;
 
   return (
     <div className="space-y-4">
@@ -213,7 +212,7 @@ export function InvoicesTableClient({
       </div>
 
       {/* Bulk actions bar (shown when drafts are selected or present) */}
-      {draftCount > 0 && (
+      {draftIds.length > 0 && (
         <div className="flex items-center justify-between bg-muted/40 p-2.5 rounded-lg border text-sm">
           <div className="flex items-center gap-3">
             <Button
@@ -223,9 +222,7 @@ export function InvoicesTableClient({
               onClick={handleSelectAllDrafts}
             >
               <CheckSquare className="w-3.5 h-3.5 mr-1.5" />
-              {invoices.filter((inv) => inv.status === InvoiceStatus.DRAFT).every((inv) => selectedIds.includes(inv.id))
-                ? "Deselect All Drafts"
-                : "Select All Drafts"}
+              {allDraftsSelected ? "Deselect All Drafts" : "Select All Drafts"}
             </Button>
             <span className="text-xs text-muted-foreground">
               {selectedIds.length} invoice(s) selected

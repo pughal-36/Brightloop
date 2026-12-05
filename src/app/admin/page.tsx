@@ -1,11 +1,6 @@
 import Link from "next/link";
 import { requireSession } from "@/server/lib/session";
-import {
-  getDashboardData,
-  type OverdueInvoiceRow,
-  type RecentPaymentRow,
-  type StatusCount,
-} from "@/server/modules/dashboard";
+import { getDashboardData } from "@/server/modules/dashboard";
 import { listPlans } from "@/server/modules/plans/service";
 import { listCustomers } from "@/server/modules/customers/service";
 import { formatINR } from "@/lib/money";
@@ -92,8 +87,8 @@ export default async function AdminDashboardPage({ searchParams }: PageProps) {
 
       {/* Filter Bar */}
       <DashboardFilters
-        plans={plansData.items.map((p: { id: string; name: string }) => ({ id: p.id, name: p.name }))}
-        customers={customersData.items.map((c: { id: string; name: string }) => ({ id: c.id, name: c.name }))}
+        plans={plansData.items.map((p) => ({ id: p.id, name: p.name }))}
+        customers={customersData.items.map((c) => ({ id: c.id, name: c.name }))}
       />
 
       {/* KPI Strip */}
@@ -222,7 +217,7 @@ export default async function AdminDashboardPage({ searchParams }: PageProps) {
               {subscriptionsByStatus.length === 0 ? (
                 <p className="text-xs text-muted-foreground py-4 text-center">No subscriptions found</p>
               ) : (
-                subscriptionsByStatus.map((row: StatusCount) => (
+                subscriptionsByStatus.map((row) => (
                   <div
                     key={row.status}
                     className="flex items-center justify-between rounded-md border p-2.5 text-sm"
@@ -293,7 +288,7 @@ export default async function AdminDashboardPage({ searchParams }: PageProps) {
                       </TableCell>
                     </TableRow>
                   ) : (
-                    overdueInvoices.items.map((inv: OverdueInvoiceRow) => (
+                    overdueInvoices.items.map((inv) => (
                       <TableRow key={inv.id}>
                         <TableCell className="font-mono text-xs font-semibold">
                           {inv.number}
@@ -389,7 +384,7 @@ export default async function AdminDashboardPage({ searchParams }: PageProps) {
                       </TableCell>
                     </TableRow>
                   ) : (
-                    recentPayments.items.map((p: RecentPaymentRow) => (
+                    recentPayments.items.map((p) => (
                       <TableRow key={p.id}>
                         <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
                           {formatDate(p.paidOn)}

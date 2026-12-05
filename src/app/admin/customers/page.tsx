@@ -1,5 +1,4 @@
 import { requireSession } from "@/server/lib/session";
-import { Role } from "@/generated/prisma/enums";
 import * as customerService from "@/server/modules/customers/service";
 import { CustomersTable } from "./customers-table";
 import { AddCustomerDialog } from "./customer-dialogs";
@@ -13,10 +12,6 @@ interface PageProps {
 
 export default async function CustomersPage({ searchParams }: PageProps) {
   const session = await requireSession();
-  // Role check: ADMIN and STAFF
-  if (session.user.role !== Role.ADMIN && session.user.role !== Role.STAFF) {
-    throw new Error("Access forbidden");
-  }
 
   const resolvedParams = await searchParams;
   const search = resolvedParams.search || "";

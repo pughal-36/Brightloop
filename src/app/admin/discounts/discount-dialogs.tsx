@@ -81,7 +81,7 @@ export function AddDiscountDialog({ products }: { products: ProductOption[] }) {
       setOpen(false);
       router.refresh();
     } catch (err) {
-      setError((err as Error).message);
+      setError(err instanceof Error ? err.message : "Failed to create discount");
     } finally {
       setIsSubmitting(false);
     }
