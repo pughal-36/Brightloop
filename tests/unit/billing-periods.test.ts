@@ -1,7 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { BillingPeriod } from "@/generated/prisma/enums";
 import {
-  computeNthPeriodStart,
   computePeriodSpan,
   findPeriodIndex,
   getMissedPeriods,
