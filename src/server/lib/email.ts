@@ -1,4 +1,5 @@
 import "server-only";
+import { env } from "@/server/env";
 
 export interface SendEmailOptions {
   to: string;
@@ -8,7 +9,7 @@ export interface SendEmailOptions {
 }
 
 export async function sendEmail(options: SendEmailOptions): Promise<void> {
-  if (process.env.NODE_ENV !== "production") {
+  if (env.NODE_ENV !== "production") {
     console.log(
       `[Email] To: ${options.to} | Subject: ${options.subject}${
         options.text ? ` | Text: ${options.text}` : ""

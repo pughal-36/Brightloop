@@ -147,17 +147,16 @@ export function requireRole(
     sessionOrFirstRole !== null &&
     "user" in sessionOrFirstRole
   ) {
-    const session = sessionOrFirstRole as Session;
-    if (!session || !session.user) {
+    if (!sessionOrFirstRole.user) {
       throw new AppError("UNAUTHENTICATED", 401, "Authentication required");
     }
-    if (!restRoles.includes(session.user.role)) {
+    if (!restRoles.includes(sessionOrFirstRole.user.role)) {
       throw new AppError("FORBIDDEN", 403, "Access forbidden");
     }
-    return session;
+    return sessionOrFirstRole;
   }
 
-  const roles = [sessionOrFirstRole as Role, ...restRoles];
+  const roles = [sessionOrFirstRole, ...restRoles];
   return (async () => {
     const session = await requireSession();
     if (!roles.includes(session.user.role)) {
@@ -175,7 +174,7 @@ export async function setSessionCookie(token: string): Promise<void> {
   cookieStore.set(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: env.NODE_ENV === "production",
     path: "/",
     maxAge: SESSION_MAX_AGE_SECONDS,
   });

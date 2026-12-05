@@ -155,10 +155,6 @@ export async function listQuotationTemplateRecords(input: ListTemplatesRepoInput
   return { items, total };
 }
 
-// ──────────────────────────────────────────────
-// Subscriptions
-// ──────────────────────────────────────────────
-
 export interface CreateSubscriptionRepoInput {
   customerId: string;
   planId: string;

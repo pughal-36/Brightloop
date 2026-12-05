@@ -28,8 +28,6 @@ import {
   updateVariantSchema,
 } from "./schema";
 
-// ───────── Price Calculation Helpers ─────────
-
 export function calculateEffectiveUnitPrice(
   salesPrice: number,
   extraPrice: number = 0
@@ -40,8 +38,6 @@ export function calculateEffectiveUnitPrice(
 export function calculateMargin(salesPrice: number, costPrice: number): number {
   return sub(salesPrice, costPrice);
 }
-
-// ───────── Tax Service ─────────
 
 export async function createTax(session: Session, rawInput: unknown) {
   requireRole(session, Role.ADMIN);
@@ -109,8 +105,6 @@ export async function listTaxes(session: Session, rawInput?: unknown) {
     totalPages,
   };
 }
-
-// ───────── Product Service ─────────
 
 export async function createProduct(session: Session, rawInput: unknown) {
   requireRole(session, Role.ADMIN);
@@ -202,21 +196,14 @@ export interface ProductDetailResult {
   variants: VariantWithEffectivePrice[];
 }
 
-export async function getProduct(
-  session: Session,
-  id: string
-): Promise<ProductDetailResult> {
-  requireRole(session, Role.ADMIN, Role.STAFF);
+type RawProductWithRelations = NonNullable<Awaited<ReturnType<typeof findProductById>>>;
 
-  const product = await findProductById(id);
-  if (!product) {
-    throw new AppError("NOT_FOUND", 404, "Product not found");
-  }
-
-  const isAdmin = session.user.role === Role.ADMIN;
+function formatProductDetail(
+  product: RawProductWithRelations,
+  isAdmin: boolean
+): ProductDetailResult {
   const margin = isAdmin ? calculateMargin(product.salesPrice, product.costPrice) : undefined;
-
-  const variantsWithEffectivePrices: VariantWithEffectivePrice[] = product.variants.map((v) => ({
+  const variants: VariantWithEffectivePrice[] = product.variants.map((v) => ({
     ...v,
     effectivePrice: calculateEffectiveUnitPrice(product.salesPrice, v.extraPrice),
   }));
@@ -234,8 +221,22 @@ export async function getProduct(
     createdAt: product.createdAt,
     updatedAt: product.updatedAt,
     tax: product.tax,
-    variants: variantsWithEffectivePrices,
+    variants,
   };
+}
+
+export async function getProduct(
+  session: Session,
+  id: string
+): Promise<ProductDetailResult> {
+  requireRole(session, Role.ADMIN, Role.STAFF);
+
+  const product = await findProductById(id);
+  if (!product) {
+    throw new AppError("NOT_FOUND", 404, "Product not found");
+  }
+
+  return formatProductDetail(product, session.user.role === Role.ADMIN);
 }
 
 export async function listProducts(
@@ -256,40 +257,14 @@ export async function listProducts(
   const isAdmin = session.user.role === Role.ADMIN;
   const totalPages = Math.ceil(total / input.pageSize);
 
-  const formattedItems: ProductDetailResult[] = items.map((product) => {
-    const margin = isAdmin ? calculateMargin(product.salesPrice, product.costPrice) : undefined;
-    const variantsWithEffectivePrices: VariantWithEffectivePrice[] = product.variants.map((v) => ({
-      ...v,
-      effectivePrice: calculateEffectiveUnitPrice(product.salesPrice, v.extraPrice),
-    }));
-
-    return {
-      id: product.id,
-      name: product.name,
-      type: product.type,
-      salesPrice: product.salesPrice,
-      costPrice: isAdmin ? product.costPrice : undefined,
-      margin,
-      notes: product.notes,
-      taxId: product.taxId,
-      isActive: product.isActive,
-      createdAt: product.createdAt,
-      updatedAt: product.updatedAt,
-      tax: product.tax,
-      variants: variantsWithEffectivePrices,
-    };
-  });
-
   return {
-    items: formattedItems,
+    items: items.map((product) => formatProductDetail(product, isAdmin)),
     total,
     page: input.page,
     pageSize: input.pageSize,
     totalPages,
   };
 }
-
-// ───────── Variant Service ─────────
 
 export async function createVariant(
   session: Session,

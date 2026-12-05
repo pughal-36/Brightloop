@@ -3,8 +3,6 @@ import { db } from "@/server/db";
 import type { Prisma } from "@/generated/prisma/client";
 import type { ProductType } from "@/generated/prisma/enums";
 
-// ───────── Tax Repo ─────────
-
 export async function createTaxRecord(data: { name: string; rateBps: number }) {
   return db.tax.create({
     data: {
@@ -59,8 +57,6 @@ export async function listTaxRecords(options: {
 
   return { items, total };
 }
-
-// ───────── Product & Variant Repo ─────────
 
 export async function createProductRecord(data: {
   name: string;

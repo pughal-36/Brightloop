@@ -12,7 +12,7 @@ export const signupSchema = z.object({
   name: z.string().trim().min(1, "Name is required"),
   email: z.string().trim().email("Invalid email address"),
   password: passwordSchema,
-  role: z.any().optional(), // Ignored in service logic, always CUSTOMER
+  role: z.unknown().optional(), // Ignored in service logic, always CUSTOMER
 });
 
 export type SignupInput = z.infer<typeof signupSchema>;

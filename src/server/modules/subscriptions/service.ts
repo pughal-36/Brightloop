@@ -92,9 +92,30 @@ export function computeSubscriptionTotals(
   };
 }
 
-// ──────────────────────────────────────────────
-// Quotation Templates
-// ──────────────────────────────────────────────
+async function validateTemplateLines(
+  lines: Array<{ productId: string; variantId?: string | null; qty: number }>,
+  minQty: number
+) {
+  for (const line of lines) {
+    const product = await findProductById(line.productId);
+    if (!product || !product.isActive) {
+      throw new AppError("VALIDATION", 422, `Product ${line.productId} does not exist or is inactive`);
+    }
+    if (line.variantId) {
+      const variant = product.variants.find((v) => v.id === line.variantId);
+      if (!variant) {
+        throw new AppError("VALIDATION", 422, `Variant ${line.variantId} does not belong to product`);
+      }
+    }
+    if (line.qty < minQty) {
+      throw new AppError(
+        "VALIDATION",
+        422,
+        `Line quantity (${line.qty}) must be at least plan minimum quantity (${minQty})`
+      );
+    }
+  }
+}
 
 export async function createQuotationTemplate(session: Session, rawInput: unknown) {
   requireRole(session, Role.ADMIN);
@@ -106,26 +127,7 @@ export async function createQuotationTemplate(session: Session, rawInput: unknow
     throw new AppError("VALIDATION", 422, "Referenced plan does not exist");
   }
 
-  // Validate line items
-  for (const line of input.lines) {
-    const product = await findProductById(line.productId);
-    if (!product || !product.isActive) {
-      throw new AppError("VALIDATION", 422, `Product ${line.productId} does not exist or is inactive`);
-    }
-    if (line.variantId) {
-      const variant = product.variants.find((v) => v.id === line.variantId);
-      if (!variant) {
-        throw new AppError("VALIDATION", 422, `Variant ${line.variantId} does not belong to product`);
-      }
-    }
-    if (line.qty < plan.minQty) {
-      throw new AppError(
-        "VALIDATION",
-        422,
-        `Line quantity (${line.qty}) must be at least plan minimum quantity (${plan.minQty})`
-      );
-    }
-  }
+  await validateTemplateLines(input.lines, plan.minQty);
 
   return createQuotationTemplateRecord(input);
 }
@@ -150,25 +152,7 @@ export async function updateQuotationTemplate(
   }
 
   if (input.lines) {
-    for (const line of input.lines) {
-      const product = await findProductById(line.productId);
-      if (!product || !product.isActive) {
-        throw new AppError("VALIDATION", 422, `Product ${line.productId} does not exist or is inactive`);
-      }
-      if (line.variantId) {
-        const variant = product.variants.find((v) => v.id === line.variantId);
-        if (!variant) {
-          throw new AppError("VALIDATION", 422, `Variant ${line.variantId} does not belong to product`);
-        }
-      }
-      if (line.qty < plan.minQty) {
-        throw new AppError(
-          "VALIDATION",
-          422,
-          `Line quantity (${line.qty}) must be at least plan minimum quantity (${plan.minQty})`
-        );
-      }
-    }
+    await validateTemplateLines(input.lines, plan.minQty);
   }
 
   return updateQuotationTemplateRecord(id, input);
@@ -197,10 +181,6 @@ export async function listQuotationTemplates(session: Session, rawInput?: unknow
     totalPages: Math.ceil(total / input.pageSize),
   };
 }
-
-// ──────────────────────────────────────────────
-// Subscriptions
-// ──────────────────────────────────────────────
 
 async function snapshotLine(
   line: SubscriptionLineInput,
@@ -429,10 +409,6 @@ export async function deleteDraftSubscription(session: Session, id: string) {
   return { success: true };
 }
 
-// ──────────────────────────────────────────────
-// Central Transition Function
-// ──────────────────────────────────────────────
-
 export async function transitionSubscription(session: Session, rawInput: unknown) {
   const input = transitionSubscriptionSchema.parse(rawInput);
   const subscription = await findSubscriptionById(input.subscriptionId);
@@ -628,10 +604,6 @@ export async function transitionSubscription(session: Session, rawInput: unknown
   return result.subscription;
 }
 
-// ──────────────────────────────────────────────
-// Named Transition Action Wrappers
-// ──────────────────────────────────────────────
-
 export async function sendQuotation(session: Session, id: string, options?: { note?: string; asOfDate?: Date }) {
   return transitionSubscription(session, {
     subscriptionId: id,
@@ -705,10 +677,6 @@ export async function closeSubscription(
   });
 }
 
-// ──────────────────────────────────────────────
-// Queries
-// ──────────────────────────────────────────────
-
 export async function getSubscription(session: Session, id: string) {
   const subscription = await findSubscriptionById(id);
   if (!subscription) {
@@ -719,7 +687,7 @@ export async function getSubscription(session: Session, id: string) {
     if (subscription.customerId !== session.user.customerId) {
       throw new AppError("NOT_FOUND", 404, "Subscription not found");
     }
-    const sanitized = {
+    return {
       ...subscription,
       createdById: null,
       lines: subscription.lines.map((line) => ({
@@ -733,11 +701,9 @@ export async function getSubscription(session: Session, id: string) {
           : line.product,
       })),
     };
-    return sanitized;
-  } else {
-    requireRole(session, Role.ADMIN, Role.STAFF);
   }
 
+  requireRole(session, Role.ADMIN, Role.STAFF);
   return subscription;
 }
 
