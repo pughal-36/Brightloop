@@ -2,7 +2,6 @@
 
 import { revalidatePath } from "next/cache";
 import { requireSession } from "@/server/lib/session";
-import { AppError } from "@/server/errors";
 import * as subService from "@/server/modules/subscriptions/service";
 import {
   createBlankSubscriptionSchema,
@@ -12,13 +11,9 @@ import {
   createTemplateSchema,
   updateTemplateSchema,
 } from "@/server/modules/subscriptions/schema";
+import { extractFieldErrors, toActionError, type ActionState } from "./shared";
 
-export interface ActionState<T = unknown> {
-  success?: boolean;
-  data?: T;
-  error?: string;
-  fieldErrors?: Record<string, string>;
-}
+export type { ActionState };
 
 export async function createBlankSubscriptionAction(
   _prevState: ActionState | null,
@@ -27,12 +22,11 @@ export async function createBlankSubscriptionAction(
   const session = await requireSession();
   const parsed = createBlankSubscriptionSchema.safeParse(payload);
   if (!parsed.success) {
-    const fieldErrors: Record<string, string> = {};
-    for (const issue of parsed.error.issues) {
-      const fieldName = issue.path.join(".") || "form";
-      fieldErrors[fieldName] = issue.message;
-    }
-    return { success: false, error: "Validation failed", fieldErrors };
+    return {
+      success: false,
+      error: "Validation failed",
+      fieldErrors: extractFieldErrors(parsed.error, { fullPath: true, keepFirst: false }),
+    };
   }
 
   try {
@@ -40,10 +34,7 @@ export async function createBlankSubscriptionAction(
     revalidatePath("/admin/subscriptions");
     return { success: true, data: sub };
   } catch (err) {
-    if (err instanceof AppError) {
-      return { success: false, error: err.message };
-    }
-    return { success: false, error: "An unexpected error occurred." };
+    return toActionError(err);
   }
 }
 
@@ -54,12 +45,11 @@ export async function createFromTemplateAction(
   const session = await requireSession();
   const parsed = createFromTemplateSchema.safeParse(payload);
   if (!parsed.success) {
-    const fieldErrors: Record<string, string> = {};
-    for (const issue of parsed.error.issues) {
-      const fieldName = issue.path.join(".") || "form";
-      fieldErrors[fieldName] = issue.message;
-    }
-    return { success: false, error: "Validation failed", fieldErrors };
+    return {
+      success: false,
+      error: "Validation failed",
+      fieldErrors: extractFieldErrors(parsed.error, { fullPath: true, keepFirst: false }),
+    };
   }
 
   try {
@@ -67,10 +57,7 @@ export async function createFromTemplateAction(
     revalidatePath("/admin/subscriptions");
     return { success: true, data: sub };
   } catch (err) {
-    if (err instanceof AppError) {
-      return { success: false, error: err.message };
-    }
-    return { success: false, error: "An unexpected error occurred." };
+    return toActionError(err);
   }
 }
 
@@ -81,12 +68,11 @@ export async function updateDraftSubscriptionAction(
   const session = await requireSession();
   const parsed = updateDraftSubscriptionSchema.safeParse(payload);
   if (!parsed.success) {
-    const fieldErrors: Record<string, string> = {};
-    for (const issue of parsed.error.issues) {
-      const fieldName = issue.path.join(".") || "form";
-      fieldErrors[fieldName] = issue.message;
-    }
-    return { success: false, error: "Validation failed", fieldErrors };
+    return {
+      success: false,
+      error: "Validation failed",
+      fieldErrors: extractFieldErrors(parsed.error, { fullPath: true, keepFirst: false }),
+    };
   }
 
   try {
@@ -95,10 +81,7 @@ export async function updateDraftSubscriptionAction(
     revalidatePath("/admin/subscriptions");
     return { success: true, data: sub };
   } catch (err) {
-    if (err instanceof AppError) {
-      return { success: false, error: err.message };
-    }
-    return { success: false, error: "An unexpected error occurred." };
+    return toActionError(err);
   }
 }
 
@@ -109,10 +92,7 @@ export async function deleteDraftSubscriptionAction(id: string): Promise<ActionS
     revalidatePath("/admin/subscriptions");
     return { success: true };
   } catch (err) {
-    if (err instanceof AppError) {
-      return { success: false, error: err.message };
-    }
-    return { success: false, error: "An unexpected error occurred." };
+    return toActionError(err);
   }
 }
 
@@ -131,10 +111,7 @@ export async function transitionSubscriptionAction(
     revalidatePath("/admin/subscriptions");
     return { success: true, data: sub };
   } catch (err) {
-    if (err instanceof AppError) {
-      return { success: false, error: err.message };
-    }
-    return { success: false, error: "An unexpected error occurred." };
+    return toActionError(err);
   }
 }
 
@@ -145,12 +122,11 @@ export async function createQuotationTemplateAction(
   const session = await requireSession();
   const parsed = createTemplateSchema.safeParse(payload);
   if (!parsed.success) {
-    const fieldErrors: Record<string, string> = {};
-    for (const issue of parsed.error.issues) {
-      const fieldName = issue.path.join(".") || "form";
-      fieldErrors[fieldName] = issue.message;
-    }
-    return { success: false, error: "Validation failed", fieldErrors };
+    return {
+      success: false,
+      error: "Validation failed",
+      fieldErrors: extractFieldErrors(parsed.error, { fullPath: true, keepFirst: false }),
+    };
   }
 
   try {
@@ -158,10 +134,7 @@ export async function createQuotationTemplateAction(
     revalidatePath("/admin/subscriptions");
     return { success: true, data: tmpl };
   } catch (err) {
-    if (err instanceof AppError) {
-      return { success: false, error: err.message };
-    }
-    return { success: false, error: "An unexpected error occurred." };
+    return toActionError(err);
   }
 }
 
@@ -180,10 +153,7 @@ export async function updateQuotationTemplateAction(
     revalidatePath("/admin/subscriptions");
     return { success: true, data: tmpl };
   } catch (err) {
-    if (err instanceof AppError) {
-      return { success: false, error: err.message };
-    }
-    return { success: false, error: "An unexpected error occurred." };
+    return toActionError(err);
   }
 }
 

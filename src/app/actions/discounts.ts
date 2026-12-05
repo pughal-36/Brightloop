@@ -2,18 +2,18 @@
 
 import { revalidatePath } from "next/cache";
 import { requireSession } from "@/server/lib/session";
-import { AppError } from "@/server/errors";
 import { parseRupeesToPaise } from "@/lib/money";
 import { DiscountType } from "@/generated/prisma/client";
 import * as discountService from "@/server/modules/discounts/service";
 import { createDiscountSchema } from "@/server/modules/discounts/schema";
+import {
+  extractFieldErrors,
+  getErrorMessage,
+  toActionError,
+  type ActionState,
+} from "./shared";
 
-export interface ActionState<T = unknown> {
-  success?: boolean;
-  data?: T;
-  error?: string;
-  fieldErrors?: Record<string, string>;
-}
+export type { ActionState };
 
 export async function createDiscountAction(
   _prevState: ActionState | null,
@@ -27,12 +27,11 @@ export async function createDiscountAction(
     if (rawData.type === DiscountType.FIXED) {
       value = parseRupeesToPaise(rawData.valueRupees?.toString() || "0");
     } else {
-      // Percentage input in percent (e.g. 10.5%), converted to basis points (1050)
       const pct = parseFloat(rawData.valuePercent?.toString() || "0");
       value = Math.round(pct * 100);
     }
   } catch (err) {
-    return { success: false, error: (err as Error).message };
+    return { success: false, error: getErrorMessage(err) };
   }
 
   let minPurchase: number | null = null;
@@ -40,15 +39,13 @@ export async function createDiscountAction(
     try {
       minPurchase = parseRupeesToPaise(rawData.minPurchaseRupees.toString());
     } catch (err) {
-      return { success: false, error: (err as Error).message };
+      return { success: false, error: getErrorMessage(err) };
     }
   }
 
-  let productIds: string[] | undefined;
   const productIdsRaw = formData.getAll("productIds");
-  if (productIdsRaw.length > 0) {
-    productIds = productIdsRaw.map((p) => p.toString());
-  }
+  const productIds =
+    productIdsRaw.length > 0 ? productIdsRaw.map((p) => p.toString()) : undefined;
 
   const parsed = createDiscountSchema.safeParse({
     name: rawData.name,
@@ -64,12 +61,11 @@ export async function createDiscountAction(
   });
 
   if (!parsed.success) {
-    const fieldErrors: Record<string, string> = {};
-    for (const issue of parsed.error.issues) {
-      const fieldName = issue.path[0]?.toString() || "form";
-      fieldErrors[fieldName] = issue.message;
-    }
-    return { success: false, error: "Validation failed", fieldErrors };
+    return {
+      success: false,
+      error: "Validation failed",
+      fieldErrors: extractFieldErrors(parsed.error, { keepFirst: false }),
+    };
   }
 
   try {
@@ -77,10 +73,7 @@ export async function createDiscountAction(
     revalidatePath("/admin/discounts");
     return { success: true, data: disc };
   } catch (err) {
-    if (err instanceof AppError) {
-      return { success: false, error: err.message };
-    }
-    return { success: false, error: "An unexpected error occurred." };
+    return toActionError(err);
   }
 }
 
@@ -99,9 +92,6 @@ export async function deactivateDiscountAction(
     revalidatePath("/admin/discounts");
     return { success: true };
   } catch (err) {
-    if (err instanceof AppError) {
-      return { success: false, error: err.message };
-    }
-    return { success: false, error: "An unexpected error occurred." };
+    return toActionError(err);
   }
 }

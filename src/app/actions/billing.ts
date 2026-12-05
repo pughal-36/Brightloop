@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireSession } from "@/server/lib/session";
 import { runBilling, previewBilling } from "@/server/modules/billing";
+import { toOkError, toOkSuccess } from "./shared";
 
 export async function runBillingAction(formData: FormData) {
   const session = await requireSession();
@@ -13,10 +14,9 @@ export async function runBillingAction(formData: FormData) {
     const result = await runBilling(session, { asOfDate });
     revalidatePath("/admin/billing");
     revalidatePath("/admin/subscriptions");
-    return { ok: true, data: result };
+    return toOkSuccess(result);
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Failed to run billing";
-    return { ok: false, error: message };
+    return toOkError(err, "Failed to run billing");
   }
 }
 
@@ -26,10 +26,9 @@ export async function previewBillingAction(asOfDateStr?: string) {
 
   try {
     const result = await previewBilling(session, { asOfDate });
-    return { ok: true, data: result };
+    return toOkSuccess(result);
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Failed to preview billing";
-    return { ok: false, error: message };
+    return toOkError(err, "Failed to preview billing");
   }
 }
 

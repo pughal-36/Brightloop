@@ -13,14 +13,13 @@ import {
   forgotPasswordSchema,
   resetPasswordSchema,
 } from "@/server/modules/auth/schema";
+import {
+  extractFieldErrors,
+  toActionError,
+  type ActionState,
+} from "./shared";
 
-export interface ActionState<T = unknown> {
-  success?: boolean;
-  data?: T;
-  error?: string;
-  fieldErrors?: Record<string, string>;
-  locked?: boolean;
-}
+export type { ActionState };
 
 export async function signupAction(
   _prevState: ActionState | null,
@@ -30,17 +29,10 @@ export async function signupAction(
   const parsed = signupSchema.safeParse(rawData);
 
   if (!parsed.success) {
-    const fieldErrors: Record<string, string> = {};
-    for (const issue of parsed.error.issues) {
-      const fieldName = issue.path[0]?.toString() || "form";
-      if (!fieldErrors[fieldName]) {
-        fieldErrors[fieldName] = issue.message;
-      }
-    }
     return {
       success: false,
       error: "Please fix the errors below.",
-      fieldErrors,
+      fieldErrors: extractFieldErrors(parsed.error),
     };
   }
 
@@ -48,17 +40,14 @@ export async function signupAction(
     await authService.signup(parsed.data);
     return { success: true };
   } catch (err) {
-    if (err instanceof AppError) {
-      if (err.code === "CONFLICT") {
-        return {
-          success: false,
-          error: err.message,
-          fieldErrors: { email: err.message },
-        };
-      }
-      return { success: false, error: err.message };
+    if (err instanceof AppError && err.code === "CONFLICT") {
+      return {
+        success: false,
+        error: err.message,
+        fieldErrors: { email: err.message },
+      };
     }
-    return { success: false, error: "An unexpected error occurred." };
+    return toActionError(err);
   }
 }
 
@@ -70,17 +59,10 @@ export async function loginAction(
   const parsed = loginSchema.safeParse(rawData);
 
   if (!parsed.success) {
-    const fieldErrors: Record<string, string> = {};
-    for (const issue of parsed.error.issues) {
-      const fieldName = issue.path[0]?.toString() || "form";
-      if (!fieldErrors[fieldName]) {
-        fieldErrors[fieldName] = issue.message;
-      }
-    }
     return {
       success: false,
       error: "Please enter a valid email and password.",
-      fieldErrors,
+      fieldErrors: extractFieldErrors(parsed.error),
     };
   }
 
@@ -99,17 +81,14 @@ export async function loginAction(
     destination =
       safeReturnTo || (user.role === Role.CUSTOMER ? "/portal" : "/admin");
   } catch (err) {
-    if (err instanceof AppError) {
-      if (err.status === 429) {
-        return {
-          success: false,
-          error: err.message,
-          locked: true,
-        };
-      }
-      return { success: false, error: err.message };
+    if (err instanceof AppError && err.status === 429) {
+      return {
+        success: false,
+        error: err.message,
+        locked: true,
+      };
     }
-    return { success: false, error: "An unexpected error occurred." };
+    return toActionError(err);
   }
 
   redirect(destination);
@@ -128,17 +107,10 @@ export async function forgotPasswordAction(
   const parsed = forgotPasswordSchema.safeParse(rawData);
 
   if (!parsed.success) {
-    const fieldErrors: Record<string, string> = {};
-    for (const issue of parsed.error.issues) {
-      const fieldName = issue.path[0]?.toString() || "form";
-      if (!fieldErrors[fieldName]) {
-        fieldErrors[fieldName] = issue.message;
-      }
-    }
     return {
       success: false,
       error: "Please provide a valid email address.",
-      fieldErrors,
+      fieldErrors: extractFieldErrors(parsed.error),
     };
   }
 
@@ -149,10 +121,7 @@ export async function forgotPasswordAction(
       data: { message: result.message },
     };
   } catch (err) {
-    if (err instanceof AppError) {
-      return { success: false, error: err.message };
-    }
-    return { success: false, error: "An unexpected error occurred." };
+    return toActionError(err);
   }
 }
 
@@ -164,17 +133,10 @@ export async function resetPasswordAction(
   const parsed = resetPasswordSchema.safeParse(rawData);
 
   if (!parsed.success) {
-    const fieldErrors: Record<string, string> = {};
-    for (const issue of parsed.error.issues) {
-      const fieldName = issue.path[0]?.toString() || "form";
-      if (!fieldErrors[fieldName]) {
-        fieldErrors[fieldName] = issue.message;
-      }
-    }
     return {
       success: false,
       error: "Please provide a valid token and password meeting all rules.",
-      fieldErrors,
+      fieldErrors: extractFieldErrors(parsed.error),
     };
   }
 
@@ -185,10 +147,7 @@ export async function resetPasswordAction(
       data: { message: result.message },
     };
   } catch (err) {
-    if (err instanceof AppError) {
-      return { success: false, error: err.message };
-    }
-    return { success: false, error: "An unexpected error occurred." };
+    return toActionError(err);
   }
 }
 

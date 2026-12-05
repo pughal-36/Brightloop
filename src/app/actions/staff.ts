@@ -2,16 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { requireSession } from "@/server/lib/session";
-import { AppError } from "@/server/errors";
 import * as staffService from "@/server/modules/staff/service";
 import { createStaffSchema, deactivateStaffSchema } from "@/server/modules/staff/schema";
+import { extractFieldErrors, toActionError, type ActionState } from "./shared";
 
-export interface ActionState<T = unknown> {
-  success?: boolean;
-  data?: T;
-  error?: string;
-  fieldErrors?: Record<string, string>;
-}
+export type { ActionState };
 
 export async function createStaffAction(
   _prevState: ActionState | null,
@@ -22,17 +17,10 @@ export async function createStaffAction(
   const parsed = createStaffSchema.safeParse(rawData);
 
   if (!parsed.success) {
-    const fieldErrors: Record<string, string> = {};
-    for (const issue of parsed.error.issues) {
-      const fieldName = issue.path[0]?.toString() || "form";
-      if (!fieldErrors[fieldName]) {
-        fieldErrors[fieldName] = issue.message;
-      }
-    }
     return {
       success: false,
       error: "Please fix the validation errors.",
-      fieldErrors,
+      fieldErrors: extractFieldErrors(parsed.error),
     };
   }
 
@@ -44,10 +32,7 @@ export async function createStaffAction(
       data: result,
     };
   } catch (err) {
-    if (err instanceof AppError) {
-      return { success: false, error: err.message };
-    }
-    return { success: false, error: "An unexpected error occurred." };
+    return toActionError(err);
   }
 }
 
@@ -68,10 +53,7 @@ export async function deactivateStaffAction(
     revalidatePath("/admin/staff");
     return { success: true };
   } catch (err) {
-    if (err instanceof AppError) {
-      return { success: false, error: err.message };
-    }
-    return { success: false, error: "An unexpected error occurred." };
+    return toActionError(err);
   }
 }
 

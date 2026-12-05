@@ -2,19 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { requireSession } from "@/server/lib/session";
-import { AppError } from "@/server/errors";
 import * as customerService from "@/server/modules/customers/service";
 import {
   createCustomerSchema,
   updateCustomerSchema,
 } from "@/server/modules/customers/schema";
+import { extractFieldErrors, toActionError, type ActionState } from "./shared";
 
-export interface ActionState<T = unknown> {
-  success?: boolean;
-  data?: T;
-  error?: string;
-  fieldErrors?: Record<string, string>;
-}
+export type { ActionState };
 
 export async function createCustomerAction(
   _prevState: ActionState | null,
@@ -25,17 +20,10 @@ export async function createCustomerAction(
   const parsed = createCustomerSchema.safeParse(rawData);
 
   if (!parsed.success) {
-    const fieldErrors: Record<string, string> = {};
-    for (const issue of parsed.error.issues) {
-      const fieldName = issue.path[0]?.toString() || "form";
-      if (!fieldErrors[fieldName]) {
-        fieldErrors[fieldName] = issue.message;
-      }
-    }
     return {
       success: false,
       error: "Please fix the validation errors.",
-      fieldErrors,
+      fieldErrors: extractFieldErrors(parsed.error),
     };
   }
 
@@ -44,10 +32,7 @@ export async function createCustomerAction(
     revalidatePath("/admin/customers");
     return { success: true, data: customer };
   } catch (err) {
-    if (err instanceof AppError) {
-      return { success: false, error: err.message };
-    }
-    return { success: false, error: "An unexpected error occurred." };
+    return toActionError(err);
   }
 }
 
@@ -72,17 +57,10 @@ export async function updateCustomerAction(
   });
 
   if (!parsed.success) {
-    const fieldErrors: Record<string, string> = {};
-    for (const issue of parsed.error.issues) {
-      const fieldName = issue.path[0]?.toString() || "form";
-      if (!fieldErrors[fieldName]) {
-        fieldErrors[fieldName] = issue.message;
-      }
-    }
     return {
       success: false,
       error: "Please fix the validation errors.",
-      fieldErrors,
+      fieldErrors: extractFieldErrors(parsed.error),
     };
   }
 
@@ -91,10 +69,7 @@ export async function updateCustomerAction(
     revalidatePath("/admin/customers");
     return { success: true, data: updated };
   } catch (err) {
-    if (err instanceof AppError) {
-      return { success: false, error: err.message };
-    }
-    return { success: false, error: "An unexpected error occurred." };
+    return toActionError(err);
   }
 }
 

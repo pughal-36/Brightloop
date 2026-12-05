@@ -2,7 +2,6 @@
 
 import { revalidatePath } from "next/cache";
 import { requireSession } from "@/server/lib/session";
-import { AppError } from "@/server/errors";
 import { parseRupeesToPaise } from "@/lib/money";
 import * as catalogService from "@/server/modules/catalog/service";
 import {
@@ -11,15 +10,14 @@ import {
   updateProductSchema,
   createVariantSchema,
 } from "@/server/modules/catalog/schema";
+import {
+  extractFieldErrors,
+  getErrorMessage,
+  toActionError,
+  type ActionState,
+} from "./shared";
 
-export interface ActionState<T = unknown> {
-  success?: boolean;
-  data?: T;
-  error?: string;
-  fieldErrors?: Record<string, string>;
-}
-
-// ───────── Tax Actions ─────────
+export type { ActionState };
 
 export async function createTaxAction(
   _prevState: ActionState | null,
@@ -40,17 +38,10 @@ export async function createTaxAction(
   });
 
   if (!parsed.success) {
-    const fieldErrors: Record<string, string> = {};
-    for (const issue of parsed.error.issues) {
-      const fieldName = issue.path[0]?.toString() || "form";
-      if (!fieldErrors[fieldName]) {
-        fieldErrors[fieldName] = issue.message;
-      }
-    }
     return {
       success: false,
       error: "Please fix the validation errors.",
-      fieldErrors,
+      fieldErrors: extractFieldErrors(parsed.error),
     };
   }
 
@@ -59,10 +50,7 @@ export async function createTaxAction(
     revalidatePath("/admin/taxes");
     return { success: true, data: tax };
   } catch (err) {
-    if (err instanceof AppError) {
-      return { success: false, error: err.message };
-    }
-    return { success: false, error: "An unexpected error occurred." };
+    return toActionError(err);
   }
 }
 
@@ -82,14 +70,9 @@ export async function deactivateTaxAction(
     revalidatePath("/admin/taxes");
     return { success: true };
   } catch (err) {
-    if (err instanceof AppError) {
-      return { success: false, error: err.message };
-    }
-    return { success: false, error: "An unexpected error occurred." };
+    return toActionError(err);
   }
 }
-
-// ───────── Product Actions ─────────
 
 export async function createProductAction(
   _prevState: ActionState | null,
@@ -104,7 +87,7 @@ export async function createProductAction(
     salesPrice = parseRupeesToPaise(rawData.salesPriceRupees?.toString() || "0");
     costPrice = parseRupeesToPaise(rawData.costPriceRupees?.toString() || "0");
   } catch (err) {
-    return { success: false, error: (err as Error).message };
+    return { success: false, error: getErrorMessage(err) };
   }
 
   const parsed = createProductSchema.safeParse({
@@ -117,17 +100,10 @@ export async function createProductAction(
   });
 
   if (!parsed.success) {
-    const fieldErrors: Record<string, string> = {};
-    for (const issue of parsed.error.issues) {
-      const fieldName = issue.path[0]?.toString() || "form";
-      if (!fieldErrors[fieldName]) {
-        fieldErrors[fieldName] = issue.message;
-      }
-    }
     return {
       success: false,
       error: "Please fix the validation errors.",
-      fieldErrors,
+      fieldErrors: extractFieldErrors(parsed.error),
     };
   }
 
@@ -136,10 +112,7 @@ export async function createProductAction(
     revalidatePath("/admin/products");
     return { success: true, data: product };
   } catch (err) {
-    if (err instanceof AppError) {
-      return { success: false, error: err.message };
-    }
-    return { success: false, error: "An unexpected error occurred." };
+    return toActionError(err);
   }
 }
 
@@ -157,11 +130,15 @@ export async function updateProductAction(
 
   let salesPrice: number | undefined;
   let costPrice: number | undefined;
-  if (rawData.salesPriceRupees) {
-    salesPrice = parseRupeesToPaise(rawData.salesPriceRupees.toString());
-  }
-  if (rawData.costPriceRupees) {
-    costPrice = parseRupeesToPaise(rawData.costPriceRupees.toString());
+  try {
+    if (rawData.salesPriceRupees) {
+      salesPrice = parseRupeesToPaise(rawData.salesPriceRupees.toString());
+    }
+    if (rawData.costPriceRupees) {
+      costPrice = parseRupeesToPaise(rawData.costPriceRupees.toString());
+    }
+  } catch (err) {
+    return { success: false, error: getErrorMessage(err) };
   }
 
   const parsed = updateProductSchema.safeParse({
@@ -184,10 +161,7 @@ export async function updateProductAction(
     revalidatePath(`/admin/products/${id}`);
     return { success: true, data: updated };
   } catch (err) {
-    if (err instanceof AppError) {
-      return { success: false, error: err.message };
-    }
-    return { success: false, error: "An unexpected error occurred." };
+    return toActionError(err);
   }
 }
 
@@ -208,14 +182,9 @@ export async function deactivateProductAction(
     revalidatePath(`/admin/products/${id}`);
     return { success: true };
   } catch (err) {
-    if (err instanceof AppError) {
-      return { success: false, error: err.message };
-    }
-    return { success: false, error: "An unexpected error occurred." };
+    return toActionError(err);
   }
 }
-
-// ───────── Variant Actions ─────────
 
 export async function createVariantAction(
   _prevState: ActionState | null,
@@ -234,7 +203,7 @@ export async function createVariantAction(
     try {
       extraPrice = parseRupeesToPaise(rawData.extraPriceRupees.toString());
     } catch (err) {
-      return { success: false, error: (err as Error).message };
+      return { success: false, error: getErrorMessage(err) };
     }
   }
 
@@ -254,10 +223,7 @@ export async function createVariantAction(
     revalidatePath(`/admin/products/${productId}`);
     return { success: true, data: variant };
   } catch (err) {
-    if (err instanceof AppError) {
-      return { success: false, error: err.message };
-    }
-    return { success: false, error: "An unexpected error occurred." };
+    return toActionError(err);
   }
 }
 
@@ -281,9 +247,6 @@ export async function deleteVariantAction(
     revalidatePath("/admin/products");
     return { success: true };
   } catch (err) {
-    if (err instanceof AppError) {
-      return { success: false, error: err.message };
-    }
-    return { success: false, error: "An unexpected error occurred." };
+    return toActionError(err);
   }
 }

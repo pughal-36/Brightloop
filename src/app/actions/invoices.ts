@@ -11,6 +11,7 @@ import {
   sendInvoice,
 } from "@/server/modules/invoices";
 import { PaymentMethod } from "@/generated/prisma/enums";
+import { toOkError, toOkSuccess } from "./shared";
 
 export async function confirmInvoiceAction(invoiceId: string) {
   const session = await requireSession();
@@ -18,10 +19,9 @@ export async function confirmInvoiceAction(invoiceId: string) {
     const result = await confirmInvoice(session, { invoiceId });
     revalidatePath("/admin/invoices");
     revalidatePath(`/admin/invoices/${invoiceId}`);
-    return { ok: true, data: result };
+    return toOkSuccess(result);
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Failed to confirm invoice";
-    return { ok: false, error: message };
+    return toOkError(err, "Failed to confirm invoice");
   }
 }
 
@@ -30,10 +30,9 @@ export async function bulkConfirmAction(invoiceIds: string[]) {
   try {
     const result = await bulkConfirm(session, { invoiceIds });
     revalidatePath("/admin/invoices");
-    return { ok: true, data: result };
+    return toOkSuccess(result);
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Bulk confirm failed";
-    return { ok: false, error: message };
+    return toOkError(err, "Bulk confirm failed");
   }
 }
 
@@ -43,10 +42,9 @@ export async function cancelInvoiceAction(invoiceId: string, reason?: string) {
     const result = await cancelInvoice(session, { invoiceId, reason });
     revalidatePath("/admin/invoices");
     revalidatePath(`/admin/invoices/${invoiceId}`);
-    return { ok: true, data: result };
+    return toOkSuccess(result);
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Failed to cancel invoice";
-    return { ok: false, error: message };
+    return toOkError(err, "Failed to cancel invoice");
   }
 }
 
@@ -70,10 +68,9 @@ export async function recordPaymentAction(formData: FormData) {
     });
     revalidatePath("/admin/invoices");
     revalidatePath(`/admin/invoices/${invoiceId}`);
-    return { ok: true, data: result };
+    return toOkSuccess(result);
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Failed to record payment";
-    return { ok: false, error: message };
+    return toOkError(err, "Failed to record payment");
   }
 }
 
@@ -82,10 +79,9 @@ export async function voidPaymentAction(paymentId: string, note: string) {
   try {
     const result = await voidPayment(session, { paymentId, note });
     revalidatePath("/admin/invoices");
-    return { ok: true, data: result };
+    return toOkSuccess(result);
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Failed to void payment";
-    return { ok: false, error: message };
+    return toOkError(err, "Failed to void payment");
   }
 }
 
@@ -95,10 +91,9 @@ export async function sendInvoiceAction(invoiceId: string) {
     const result = await sendInvoice(session, { invoiceId });
     revalidatePath("/admin/invoices");
     revalidatePath(`/admin/invoices/${invoiceId}`);
-    return { ok: true, data: result };
+    return toOkSuccess(result);
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Failed to send invoice";
-    return { ok: false, error: message };
+    return toOkError(err, "Failed to send invoice");
   }
 }
 

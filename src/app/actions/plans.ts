@@ -2,17 +2,17 @@
 
 import { revalidatePath } from "next/cache";
 import { requireSession } from "@/server/lib/session";
-import { AppError } from "@/server/errors";
 import { parseRupeesToPaise } from "@/lib/money";
 import * as planService from "@/server/modules/plans/service";
 import { createPlanSchema } from "@/server/modules/plans/schema";
+import {
+  extractFieldErrors,
+  getErrorMessage,
+  toActionError,
+  type ActionState,
+} from "./shared";
 
-export interface ActionState<T = unknown> {
-  success?: boolean;
-  data?: T;
-  error?: string;
-  fieldErrors?: Record<string, string>;
-}
+export type { ActionState };
 
 export async function createPlanAction(
   _prevState: ActionState | null,
@@ -25,7 +25,7 @@ export async function createPlanAction(
   try {
     price = parseRupeesToPaise(rawData.priceRupees?.toString() || "0");
   } catch (err) {
-    return { success: false, error: (err as Error).message };
+    return { success: false, error: getErrorMessage(err) };
   }
 
   const parsed = createPlanSchema.safeParse({
@@ -43,17 +43,10 @@ export async function createPlanAction(
   });
 
   if (!parsed.success) {
-    const fieldErrors: Record<string, string> = {};
-    for (const issue of parsed.error.issues) {
-      const fieldName = issue.path[0]?.toString() || "form";
-      if (!fieldErrors[fieldName]) {
-        fieldErrors[fieldName] = issue.message;
-      }
-    }
     return {
       success: false,
       error: "Please fix the validation errors.",
-      fieldErrors,
+      fieldErrors: extractFieldErrors(parsed.error),
     };
   }
 
@@ -62,10 +55,7 @@ export async function createPlanAction(
     revalidatePath("/admin/plans");
     return { success: true, data: plan };
   } catch (err) {
-    if (err instanceof AppError) {
-      return { success: false, error: err.message };
-    }
-    return { success: false, error: "An unexpected error occurred." };
+    return toActionError(err);
   }
 }
 
@@ -85,10 +75,7 @@ export async function deactivatePlanAction(
     revalidatePath("/admin/plans");
     return { success: true };
   } catch (err) {
-    if (err instanceof AppError) {
-      return { success: false, error: err.message };
-    }
-    return { success: false, error: "An unexpected error occurred." };
+    return toActionError(err);
   }
 }
 
